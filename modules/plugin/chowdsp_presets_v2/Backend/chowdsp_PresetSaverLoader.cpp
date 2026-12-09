@@ -96,17 +96,18 @@ void PresetSaverLoader::loadPreset (const Preset& preset)
 
         bool perform() override
         {
-            saverLoader.currentPreset = performPreset;
+            saverLoader.currentPreset = OptionalPointer<const Preset> { performPreset };
             return true;
         }
 
         bool undo() override
         {
-            saverLoader.currentPreset = undoPreset;
+            saverLoader.currentPreset = OptionalPointer<const Preset> { undoPreset };
             saverLoader.isPresetDirty.set (previousStateWasDirty);
             return true;
         }
 
+        // Preset memory is not counted here.
         int getSizeInUnits() override { return (int) sizeof (*this); }
 
         PresetSaverLoader& saverLoader;
