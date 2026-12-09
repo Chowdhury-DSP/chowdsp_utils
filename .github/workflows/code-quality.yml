@@ -21,12 +21,11 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: awalsh128/cache-apt-pkgs-action@latest
-        name: Install Linux Deps
+      - name: Install Linux Deps
         if: runner.os == 'Linux'
-        with:
-          packages: clang-20 clang-tidy-20 libasound2-dev libx11-dev libxinerama-dev libxext-dev libfreetype6-dev libglu1-mesa-dev libsamplerate-dev
-          version: 1.0
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-20 clang-tidy-20 libasound2-dev libx11-dev libxinerama-dev libxext-dev libfreetype6-dev libglu1-mesa-dev libsamplerate-dev
 
       - name: Install Ninja
         uses: seanmiddleditch/gha-setup-ninja@master
