@@ -8,7 +8,12 @@ PresetState::PresetState() : StateValueBase ("chowdsp_preset_manager_preset_stat
 
 void PresetState::set (PresetPtr&& v)
 {
-    preset = std::move (v);
+    {
+        const std::scoped_lock lock { presetMutex };
+        std::swap (preset, v);
+    }
+
+    v = {}; // delete the previous preset (if we own it) outside of the lock
     changeBroadcaster();
 }
 
@@ -29,7 +34,9 @@ void PresetState::assumeOwnership()
     if (preset.isOwner())
         return;
 
-    preset = PresetPtr (*preset);
+    PresetPtr ownedPreset { *preset };
+    const std::scoped_lock lock { presetMutex };
+    preset = std::move (ownedPreset);
 }
 
 void PresetState::reset()
@@ -39,6 +46,7 @@ void PresetState::reset()
 
 nlohmann::json PresetState::serialize_json() const
 {
+    const std::scoped_lock lock { presetMutex };
     if (preset != nullptr)
         return preset->toJson();
 
