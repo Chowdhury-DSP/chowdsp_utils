@@ -42,7 +42,7 @@ std::string_view format (fmt::string_view format_str, const Args&... args)
         return {};
     }
 
-    // If this is being called from multiple threads, we might need to synchronize the arena here?
+    const std::scoped_lock lock { global_logger->mutex };
     return format (global_logger->arena, format_str, std::forward<const Args&> (args)...);
 }
 
@@ -50,6 +50,16 @@ std::string_view format (fmt::string_view format_str, const Args&... args)
 template <typename... Args>
 void log (fmt::string_view format_str, const Args&... args)
 {
-    juce::Logger::writeToLog (toString (format (format_str, std::forward<const Args&> (args)...)));
+    auto* global_logger = get_global_logger();
+    if (global_logger == nullptr)
+    {
+        // make sure you've set up the global logger before calling this!
+        jassertfalse;
+        return;
+    }
+
+    // Hold the lock until the message has been logged, so that another thread can't clear the arena in the meantime.
+    const std::scoped_lock lock { global_logger->mutex };
+    juce::Logger::writeToLog (toString (format (global_logger->arena, format_str, std::forward<const Args&> (args)...)));
 }
 } // namespace chowdsp

@@ -10,6 +10,10 @@ struct BaseLogger : juce::Logger
     ChainedArenaAllocator arena { 8192 };
     static BaseLogger* global_logger;
 
+    // Protects the arena and onLogMessage. If you need to connect or disconnect
+    // an onLogMessage listener while other threads may be logging, lock this first.
+    std::recursive_mutex mutex {};
+
     BaseLogger()
     {
         console_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
@@ -22,7 +26,10 @@ struct BaseLogger : juce::Logger
 
     void logMessage (const juce::String& message) override
     {
+        // The logger sinks are all thread-safe ("_mt"), so this doesn't need the lock.
         internal_logger.info (message.toStdString());
+
+        const std::scoped_lock lock { mutex };
         onLogMessage (message);
         arena.clear();
     }

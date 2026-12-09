@@ -2,7 +2,12 @@
 
 namespace chowdsp::presets
 {
-/** A chowdsp::StateValueBase for presets */
+/**
+ * A chowdsp::StateValueBase for presets.
+ *
+ * The preset should only be changed from the main thread,
+ * but serialization could be called from another thread.
+ */
 class PresetState : public StateValueBase
 {
     using PresetPtr = OptionalPointer<const Preset>;
@@ -49,6 +54,7 @@ public:
 
 private:
     PresetPtr preset {};
+    mutable std::mutex presetMutex;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PresetState)
 };
