@@ -378,4 +378,41 @@ TEST_CASE ("Preset Manager Test", "[plugin][presets][state]")
         REQUIRE (! presetMgr->getIsPresetDirty());
         REQUIRE (juce::approximatelyEqual (presetMgr.getFloatParam(), testValue2));
     }
+
+    SECTION ("Preset Undo History Cleared Test")
+    {
+        // The undo manager can delete the preset change actions at any time (e.g. clearing the
+        // undo history), so the current preset must stay valid after that happens.
+        static constexpr float testValue = 0.05f;
+        static constexpr float testValue2 = 0.15f;
+        static constexpr float dirtyVal = 0.22f;
+        auto preset = saveUserPreset ("test.preset", testValue);
+        auto preset2 = saveUserPreset ("test1.preset", testValue2);
+        const auto preset2Name = chowdsp::presets::Preset { preset2 }.getName();
+
+        juce::UndoManager um { 1000 };
+        ScopedPresetManager presetMgr {};
+        presetMgr.state.undoManager = &um;
+
+        presetMgr->addPresets ({ chowdsp::presets::Preset { preset }, chowdsp::presets::Preset { preset2 } });
+        presetMgr->loadPreset (presetMgr->getPresetTree().getRootNode().first_child->value.leaf());
+        presetMgr->loadPreset (presetMgr->getPresetTree().getRootNode().first_child->next_sibling->value.leaf());
+        REQUIRE (juce::approximatelyEqual (presetMgr.getFloatParam(), testValue2));
+
+        // the current preset came from a "perform" of the preset change action
+        um.clearUndoHistory();
+        REQUIRE (presetMgr->getCurrentPreset()->getName() == preset2Name);
+        presetMgr.setFloatParam (dirtyVal);
+        REQUIRE (presetMgr->getIsPresetDirty());
+
+        // the current preset came from an "undo" of the preset change action
+        presetMgr->loadPreset (presetMgr->getPresetTree().getRootNode().first_child->value.leaf());
+        REQUIRE (juce::approximatelyEqual (presetMgr.getFloatParam(), testValue));
+        REQUIRE (um.undo());
+        um.clearUndoHistory();
+        REQUIRE (presetMgr->getCurrentPreset()->getName() == preset2Name);
+        REQUIRE (juce::approximatelyEqual (presetMgr.getFloatParam(), dirtyVal));
+        presetMgr.setFloatParam (testValue2);
+        REQUIRE (presetMgr->getIsPresetDirty());
+    }
 }
