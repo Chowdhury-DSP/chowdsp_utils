@@ -112,11 +112,10 @@ public:
         for (size_t channel = 1; channel < numChannels; ++channel)
         {
             jassert (channels[channel].resampler != nullptr);
-            const auto& first = *channels[0].resampler;
-            const auto& other = *channels[channel].resampler;
+            [[maybe_unused]] const auto& first = *channels[0].resampler;
+            [[maybe_unused]] const auto& other = *channels[channel].resampler;
             jassert (other.ratio == first.ratio && other.wp == first.wp
                      && other.phaseI == first.phaseI && other.phaseO == first.phaseO);
-            juce::ignoreUnused (first, other);
         }
         size_t samplesGenerated = 0;
         for (size_t samplesProcessed = 0; samplesProcessed < numSamples;)
@@ -131,8 +130,7 @@ public:
                     resampler.push (channels[channel].input[samplesProcessed + i]);
                 }
             }
-            samplesGenerated += populateNext (channels, numChannels, samplesGenerated,
-                                             size_t ((double) count * channels[0].resampler->ratio) + 1);
+            samplesGenerated += populateNext (channels, numChannels, samplesGenerated, size_t ((double) count * channels[0].resampler->ratio) + 1);
             samplesProcessed += count;
         }
         return samplesGenerated;
@@ -208,7 +206,7 @@ private:
 
         using SR = xsimd::batch<float>;
         const auto fl = SR ((float) fidx);
-        const auto weightFor = [&](size_t i)
+        const auto weightFor = [&] (size_t i)
         {
             auto fn = xsimd::load_aligned (&lanczosTable[tidx][i]);
             auto dfn = xsimd::load_aligned (&lanczosTableDX[tidx][i]);
