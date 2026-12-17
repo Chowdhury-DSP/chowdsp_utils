@@ -47,6 +47,7 @@
 #include "LookAndFeel/chowdsp_ChowLNF.h"
 
 #include "Helpers/chowdsp_ComponentArena.h"
+#include "Helpers/chowdsp_FontHelpers.h"
 #include "Helpers/chowdsp_LongPressActionHelper.h"
 #include "Helpers/chowdsp_PopupMenuHelper.h"
 #include "Helpers/chowdsp_OpenGLHelper.h"

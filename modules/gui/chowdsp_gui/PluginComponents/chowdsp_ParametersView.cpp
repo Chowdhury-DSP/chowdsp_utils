@@ -98,12 +98,7 @@ namespace parameters_view_detail
         {
             auto area = getLocalBounds();
 
-            JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE ("-Wdeprecated-declarations")
-            parameterName.setBounds (area.removeFromLeft (parameterName
-                                                              .getFont()
-                                                              .getStringWidth (parameterName.getText())
-                                                          * 11 / 10));
-            JUCE_END_IGNORE_WARNINGS_GCC_LIKE
+            parameterName.setBounds (area.removeFromLeft (getStringWidthInt (parameterName.getFont(), parameterName.getText()) * 11 / 10));
             parameterComp->setBounds (area);
         }
 
