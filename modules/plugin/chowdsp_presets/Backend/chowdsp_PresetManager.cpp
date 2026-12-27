@@ -35,12 +35,25 @@ PresetManager::~PresetManager()
         if (const auto* paramCast = dynamic_cast<juce::RangedAudioParameter*> (param))
             vts.removeParameterListener (paramCast->paramID, this);
     }
+
+    dirtyStatusUpdater.cancelPendingUpdate();
 }
 
 void PresetManager::parameterChanged (const juce::String&, float)
 {
-    if (! isDirty)
+    if (isDirty)
+        return;
+
+    if (juce::MessageManager::existsAndIsCurrentThread())
+    {
         setIsDirty (true);
+        return;
+    }
+
+    // Parameters can be changed from the audio thread, but the listeners
+    // may only be called from the message thread.
+    isDirty = true;
+    dirtyStatusUpdater.triggerAsyncUpdate();
 }
 
 void PresetManager::loadPresetFromIndex (int index)

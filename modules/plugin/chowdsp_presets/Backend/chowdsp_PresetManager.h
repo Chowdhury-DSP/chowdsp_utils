@@ -128,7 +128,11 @@ public:
         /** Called whenever the list of available presets is changed */
         virtual void presetListUpdated() {}
 
-        /** Called when the preset "dirty" status is changed */
+        /**
+         * Called when the preset "dirty" status is changed.
+         * If the status was changed by a parameter change on another thread,
+         * this will be called asynchronously from the message thread.
+         */
         virtual void presetDirtyStatusChanged() {}
 
         /** Called when the selected preset is changed */
@@ -174,7 +178,16 @@ private:
     [[nodiscard]] int getIndexForPreset (const Preset& preset) const;
     [[nodiscard]] const Preset* getPresetForIndex (int index) const;
 
-    bool isDirty = false;
+    std::atomic_bool isDirty { false };
+
+    struct DirtyStatusUpdater : juce::AsyncUpdater
+    {
+        explicit DirtyStatusUpdater (PresetManager& presetManager) : manager (presetManager) {}
+        void handleAsyncUpdate() override { manager.listeners.call (&Listener::presetDirtyStatusChanged); }
+
+        PresetManager& manager;
+    };
+    DirtyStatusUpdater dirtyStatusUpdater { *this };
 
     const Preset* defaultPreset = nullptr;
 
