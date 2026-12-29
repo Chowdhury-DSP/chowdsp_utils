@@ -13,8 +13,7 @@ namespace chowdsp
  *   - mark when a preset is "dirty"
  *   - interface with the AudioProcessor "program" API
  */
-class PresetManager : private juce::AudioProcessorValueTreeState::Listener,
-                      private juce::Timer
+class PresetManager : private juce::AudioProcessorValueTreeState::Listener
 {
 public:
     /** Creates a new preset manager for an APVTS */
@@ -175,7 +174,6 @@ protected:
 
 private:
     void parameterChanged (const juce::String& parameterID, float newValue) override;
-    void timerCallback() override;
     std::pair<const int, Preset>& addFactoryPreset (Preset&& preset);
     [[nodiscard]] const Preset* findPreset (const Preset& preset) const;
 
@@ -184,7 +182,21 @@ private:
 
     std::atomic_bool isDirty { false };
 
-    std::atomic_bool dirtyListenersPending { false };
+    // This is a member rather than a base class, so that it
+    // doesn't clash with derived classes that use a juce::Timer.
+    struct DirtyListenersTimer : juce::Timer
+    {
+        explicit DirtyListenersTimer (PresetManager& presetManager) : manager (presetManager) {}
+        void timerCallback() override
+        {
+            if (listenersPending.exchange (false))
+                manager.listeners.call (&Listener::presetDirtyStatusChanged);
+        }
+
+        PresetManager& manager;
+        std::atomic_bool listenersPending { false };
+    };
+    DirtyListenersTimer dirtyListenersTimer { *this };
 
     const Preset* defaultPreset = nullptr;
 

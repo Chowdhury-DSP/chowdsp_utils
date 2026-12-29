@@ -27,12 +27,12 @@ PresetManager::PresetManager (juce::AudioProcessorValueTreeState& vtState) : vts
 
     userIDMap.insert ({ userPresetsName, userUserIDStart });
 
-    startTimer (10);
+    dirtyListenersTimer.startTimer (10);
 }
 
 PresetManager::~PresetManager()
 {
-    stopTimer();
+    dirtyListenersTimer.stopTimer();
 
     for (auto* param : processor.getParameters())
     {
@@ -45,12 +45,6 @@ void PresetManager::parameterChanged (const juce::String&, float)
 {
     if (! isDirty)
         setIsDirty (true);
-}
-
-void PresetManager::timerCallback()
-{
-    if (dirtyListenersPending.exchange (false))
-        listeners.call (&Listener::presetDirtyStatusChanged);
 }
 
 void PresetManager::loadPresetFromIndex (int index)
@@ -148,7 +142,7 @@ void PresetManager::setIsDirty (bool shouldBeDirty)
     if (juce::MessageManager::existsAndIsCurrentThread())
         listeners.call (&Listener::presetDirtyStatusChanged);
     else
-        dirtyListenersPending = true; // the listeners will be called from the timer callback
+        dirtyListenersTimer.listenersPending = true; // the listeners will be called from the timer callback
 }
 
 void PresetManager::loadPreset (const Preset& preset)
