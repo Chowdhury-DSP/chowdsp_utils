@@ -13,7 +13,8 @@ namespace chowdsp
  *   - mark when a preset is "dirty"
  *   - interface with the AudioProcessor "program" API
  */
-class PresetManager : private juce::AudioProcessorValueTreeState::Listener
+class PresetManager : private juce::AudioProcessorValueTreeState::Listener,
+                      private juce::Timer
 {
 public:
     /** Creates a new preset manager for an APVTS */
@@ -50,7 +51,10 @@ public:
     /** Returns true if the plugin state has changed since loading the last preset */
     bool getIsDirty() const noexcept { return isDirty; }
 
-    /** Call this function to tell the preset manager if the plugin state is "dirty" */
+    /**
+     * Call this function to tell the preset manager if the plugin state is "dirty".
+     * This function may be called from any thread, including the audio thread.
+     */
     void setIsDirty (bool shouldBeDirty);
 
     /** Returns the number of presets that are currently available */
@@ -130,8 +134,7 @@ public:
 
         /**
          * Called when the preset "dirty" status is changed.
-         * If the status was changed by a parameter change on another thread,
-         * this will be called asynchronously from the message thread.
+         * This will always be called on the message thread.
          */
         virtual void presetDirtyStatusChanged() {}
 
@@ -172,6 +175,7 @@ protected:
 
 private:
     void parameterChanged (const juce::String& parameterID, float newValue) override;
+    void timerCallback() override;
     std::pair<const int, Preset>& addFactoryPreset (Preset&& preset);
     [[nodiscard]] const Preset* findPreset (const Preset& preset) const;
 
@@ -180,14 +184,7 @@ private:
 
     std::atomic_bool isDirty { false };
 
-    struct DirtyStatusUpdater : juce::AsyncUpdater
-    {
-        explicit DirtyStatusUpdater (PresetManager& presetManager) : manager (presetManager) {}
-        void handleAsyncUpdate() override { manager.listeners.call (&Listener::presetDirtyStatusChanged); }
-
-        PresetManager& manager;
-    };
-    DirtyStatusUpdater dirtyStatusUpdater { *this };
+    std::atomic_bool dirtyListenersPending { false };
 
     const Preset* defaultPreset = nullptr;
 

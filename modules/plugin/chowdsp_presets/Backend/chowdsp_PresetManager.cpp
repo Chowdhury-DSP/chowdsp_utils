@@ -26,34 +26,31 @@ PresetManager::PresetManager (juce::AudioProcessorValueTreeState& vtState) : vts
     }
 
     userIDMap.insert ({ userPresetsName, userUserIDStart });
+
+    startTimer (10);
 }
 
 PresetManager::~PresetManager()
 {
+    stopTimer();
+
     for (auto* param : processor.getParameters())
     {
         if (const auto* paramCast = dynamic_cast<juce::RangedAudioParameter*> (param))
             vts.removeParameterListener (paramCast->paramID, this);
     }
-
-    dirtyStatusUpdater.cancelPendingUpdate();
 }
 
 void PresetManager::parameterChanged (const juce::String&, float)
 {
-    if (isDirty)
-        return;
-
-    if (juce::MessageManager::existsAndIsCurrentThread())
-    {
+    if (! isDirty)
         setIsDirty (true);
-        return;
-    }
+}
 
-    // Parameters can be changed from the audio thread, but the listeners
-    // may only be called from the message thread.
-    isDirty = true;
-    dirtyStatusUpdater.triggerAsyncUpdate();
+void PresetManager::timerCallback()
+{
+    if (dirtyListenersPending.exchange (false))
+        listeners.call (&Listener::presetDirtyStatusChanged);
 }
 
 void PresetManager::loadPresetFromIndex (int index)
@@ -147,7 +144,11 @@ void PresetManager::saveUserPreset (const juce::File& file)
 void PresetManager::setIsDirty (bool shouldBeDirty)
 {
     isDirty = shouldBeDirty;
-    listeners.call (&Listener::presetDirtyStatusChanged);
+
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        listeners.call (&Listener::presetDirtyStatusChanged);
+    else
+        dirtyListenersPending = true; // the listeners will be called from the timer callback
 }
 
 void PresetManager::loadPreset (const Preset& preset)
