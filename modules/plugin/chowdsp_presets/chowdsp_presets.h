@@ -21,6 +21,7 @@ BEGIN_JUCE_MODULE_DECLARATION
 #pragma once
 
 // STL includes
+#include <atomic>
 #include <unordered_map>
 
 // JUCE includes

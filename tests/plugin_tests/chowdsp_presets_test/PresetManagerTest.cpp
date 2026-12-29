@@ -3,6 +3,7 @@
 #include <test_utils.h>
 #include <TimedUnitTest.h>
 #include "TestPresetBinaryData.h"
+#include <thread>
 
 using namespace test_utils;
 
@@ -73,6 +74,40 @@ public:
 
         setParameter (param, testValue1);
         expect (presetMgr.getIsDirty(), "Dirty state after moving from initial value is incorrect!");
+    }
+
+    void presetDirtyFromOtherThreadTest()
+    {
+        struct Listener : chowdsp::PresetManager::Listener
+        {
+            void presetDirtyStatusChanged() override
+            {
+                ++numCalls;
+                calledFromMessageThread = juce::MessageManager::existsAndIsCurrentThread();
+            }
+
+            int numCalls = 0;
+            bool calledFromMessageThread = false;
+        };
+
+        DummyPlugin plugin;
+        auto param = plugin.getParameters()[0];
+
+        chowdsp::PresetManager presetMgr { plugin.getVTS() };
+        Listener listener;
+        presetMgr.addListener (&listener);
+
+        std::thread { [param]
+                      { param->setValueNotifyingHost (0.25f); } }
+            .join();
+        expect (presetMgr.getIsDirty(), "Dirty state after changing value on another thread is incorrect!");
+        expectEquals (listener.numCalls, 0, "Listener should not be called from another thread!");
+
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (250);
+        expectEquals (listener.numCalls, 1, "Listener should be called once!");
+        expect (listener.calledFromMessageThread, "Listener should be called from the message thread!");
+
+        presetMgr.removeListener (&listener);
     }
 
     void factoryPresetsTest()
@@ -334,6 +369,9 @@ public:
 
         beginTest ("Preset Dirty Test");
         presetDirtyTest();
+
+        beginTest ("Preset Dirty From Other Thread Test");
+        presetDirtyFromOtherThreadTest();
 
         beginTest ("Factory Presets Test");
         factoryPresetsTest();

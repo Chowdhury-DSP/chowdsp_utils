@@ -50,7 +50,10 @@ public:
     /** Returns true if the plugin state has changed since loading the last preset */
     bool getIsDirty() const noexcept { return isDirty; }
 
-    /** Call this function to tell the preset manager if the plugin state is "dirty" */
+    /**
+     * Call this function to tell the preset manager if the plugin state is "dirty".
+     * This function may be called from any thread, including the audio thread.
+     */
     void setIsDirty (bool shouldBeDirty);
 
     /** Returns the number of presets that are currently available */
@@ -128,7 +131,10 @@ public:
         /** Called whenever the list of available presets is changed */
         virtual void presetListUpdated() {}
 
-        /** Called when the preset "dirty" status is changed */
+        /**
+         * Called when the preset "dirty" status is changed.
+         * This will always be called on the message thread.
+         */
         virtual void presetDirtyStatusChanged() {}
 
         /** Called when the selected preset is changed */
@@ -174,7 +180,23 @@ private:
     [[nodiscard]] int getIndexForPreset (const Preset& preset) const;
     [[nodiscard]] const Preset* getPresetForIndex (int index) const;
 
-    bool isDirty = false;
+    std::atomic_bool isDirty { false };
+
+    // This is a member rather than a base class, so that it
+    // doesn't clash with derived classes that use a juce::Timer.
+    struct DirtyListenersTimer : juce::Timer
+    {
+        explicit DirtyListenersTimer (PresetManager& presetManager) : manager (presetManager) {}
+        void timerCallback() override
+        {
+            if (listenersPending.exchange (false))
+                manager.listeners.call (&Listener::presetDirtyStatusChanged);
+        }
+
+        PresetManager& manager;
+        std::atomic_bool listenersPending { false };
+    };
+    DirtyListenersTimer dirtyListenersTimer { *this };
 
     const Preset* defaultPreset = nullptr;
 
